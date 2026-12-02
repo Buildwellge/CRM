@@ -116,6 +116,13 @@
         .tab { padding: 10px 18px; border-radius: 8px; background: #fff; border: 1px solid #cbd5e1; cursor: pointer; font-weight: 600; font-size: 14px; color: #334155; }
         .tab:hover { background: #eef2ff; }
         .tab.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+        /* ჩანართები ჰედერის შიგნით */
+        .app-header { gap: 16px; }
+        .app-header .tabs { margin: 0; flex-wrap: nowrap; }
+        .app-header .tab { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.35); padding: 7px 14px; font-size: 13px; white-space: nowrap; }
+        .app-header .tab:hover { background: rgba(255,255,255,0.25); }
+        .app-header .tab.active { background: #fff; color: #1e3a8a; border-color: #fff; }
+        @media (max-width: 1100px) { .app-header { flex-wrap: wrap; } .app-header h1 { flex: 1 1 100%; } .app-header .tabs { flex: 1; } }
 
         /* სტანდარტები და ნორმები */
         .std-layout { display: grid; grid-template-columns: 380px 1fr; gap: 20px; align-items: start; }
@@ -138,6 +145,8 @@
             .std-item { flex-wrap: wrap; }
             .std-actions { width: 100%; justify-content: flex-start; }
             .tab { flex: 1; text-align: center; padding: 10px 8px; font-size: 13px; }
+            .app-header .tabs { width: 100%; }
+            .app-header .tab { padding: 9px 6px; font-size: 12px; white-space: normal; }
         }
 
         /* დალაგება სვეტის სათაურზე დაჭერით */
@@ -234,15 +243,14 @@
 
 <div class="app-header">
     <h1>🏢 BuildWell CRM - ტექნიკური ინსპექტირების მართვა</h1>
+    <div class="tabs">
+        <div class="tab active" id="tabTickets" onclick="switchTab('tickets')">📋 თიქეთები</div>
+        <div class="tab" id="tabStandards" onclick="switchTab('standards')">📚 სტანდარტები და ნორმები</div>
+    </div>
     <div class="header-right">
         <span id="userInfo"></span>
         <button class="logout-btn" onclick="logout()">გასვლა</button>
     </div>
-</div>
-
-<div class="tabs">
-    <div class="tab active" id="tabTickets" onclick="switchTab('tickets')">📋 თიქეთები</div>
-    <div class="tab" id="tabStandards" onclick="switchTab('standards')">📚 სტანდარტები და ნორმები</div>
 </div>
 
 <div id="ticketsView">
@@ -357,6 +365,10 @@
                     <input type="text" id="stdTitle" placeholder="მაგ: ბეტონისა და რკინაბეტონის კონსტრუქციები" required>
                 </div>
                 <div class="form-group">
+                    <label>ობიექტი:</label>
+                    <select id="stdObject" required></select>
+                </div>
+                <div class="form-group">
                     <label>კატეგორია:</label>
                     <select id="stdCategory" required></select>
                 </div>
@@ -381,6 +393,7 @@
             <div class="card-title">📚 სტანდარტები და ნორმები</div>
             <div class="filter-grid">
                 <input type="text" class="f-search" id="stdSearch" placeholder="🔍 ძებნა დასახელებით, კოდით ან ფაილის სახელით..." oninput="renderStandards()">
+                <select id="stdObjFilter" onchange="renderStandards()"></select>
                 <select id="stdCatFilter" onchange="renderStandards()"></select>
                 <button type="button" class="btn-reset" onclick="resetStdFilters()">✖ გასუფთავება</button>
             </div>
@@ -1455,7 +1468,17 @@
     let stdError = '';
     let stdObjUrl = null;
 
+    const STD_COMMON = 'საერთო (ყველა ობიექტისთვის)';
+
+    function stdObjectOptions(selected) {
+        return [STD_COMMON].concat(OBJECTS).map(o => `<option value="${esc(o)}"${o === selected ? ' selected' : ''}>${esc(o)}</option>`).join('');
+    }
+
     function initStdOptions() {
+        document.getElementById('stdObject').innerHTML =
+            '<option value="" disabled selected>აირჩიეთ ობიექტი...</option>' + stdObjectOptions('');
+        document.getElementById('stdObjFilter').innerHTML =
+            '<option value="ALL">ყველა ობიექტი</option>' + stdObjectOptions('');
         document.getElementById('stdCategory').innerHTML =
             '<option value="" disabled selected>აირჩიეთ კატეგორია...</option>' +
             STD_CATEGORIES.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
@@ -1498,6 +1521,7 @@
     function resetStdFilters() {
         document.getElementById('stdSearch').value = '';
         document.getElementById('stdCatFilter').value = 'ALL';
+        document.getElementById('stdObjFilter').value = 'ALL';
         renderStandards();
     }
 
@@ -1509,9 +1533,15 @@
 
         let q = document.getElementById('stdSearch').value.toLowerCase();
         let cat = document.getElementById('stdCatFilter').value;
+        let obj = document.getElementById('stdObjFilter').value;
+        // კონკრეტული ობიექტის არჩევისას ჩანს მისი დოკუმენტები + საერთო დოკუმენტები
+        let objMatch = s => {
+            let o = s.object || STD_COMMON;
+            return obj === 'ALL' || o === obj || (obj !== STD_COMMON && o === STD_COMMON);
+        };
         let list = stdCache.filter(s => {
-            let hay = [s.title, s.code, s.desc, s.fileName, s.category].join(' ').toLowerCase();
-            return (!q || hay.includes(q)) && (cat === 'ALL' || s.category === cat);
+            let hay = [s.title, s.code, s.desc, s.fileName, s.category, s.object].join(' ').toLowerCase();
+            return (!q || hay.includes(q)) && (cat === 'ALL' || s.category === cat) && objMatch(s);
         });
         if (!list.length) {
             box.innerHTML = `<div class="std-empty">${stdCache.length ? 'ფილტრით დოკუმენტი ვერ მოიძებნა.' : 'დოკუმენტები ჯერ არ არის ატვირთული.'}</div>`;
@@ -1526,19 +1556,23 @@
             if (!items.length) return;
             html += `<div class="std-group">${esc(c)} <small style="font-weight:500;color:#475569;">(${items.length})</small></div>`;
             items.forEach(s => {
-                let del = canModify(s) ? `<button class="action-btn btn-delete" onclick="deleteStd('${esc(s.id)}')">🗑️</button>` : '';
+                let own = canModify(s);
+                let edit = own ? `<button class="action-btn btn-edit" onclick="editStd('${esc(s.id)}')">✏️ შესწორება</button>` : '';
+                let del = own ? `<button class="action-btn btn-delete" onclick="deleteStd('${esc(s.id)}')">🗑️</button>` : '';
+                let objName = s.object || STD_COMMON;
+                let objBadge = `<span class="std-code" style="background:${objName === STD_COMMON ? '#f1f5f9' : '#dcfce7'};color:${objName === STD_COMMON ? '#475569' : '#15803d'};">${objName === STD_COMMON ? '🌐 საერთო' : '🏢 ' + esc(objName)}</span>`;
                 html += `
                     <div class="std-item" onclick="viewStd('${esc(s.id)}')">
                         <div class="std-ico">${fileIcon(s)}</div>
                         <div class="std-main">
-                            <div class="std-title">${esc(s.title)}${s.code ? `<span class="std-code">${esc(s.code)}</span>` : ''}</div>
+                            <div class="std-title">${esc(s.title)}${s.code ? `<span class="std-code">${esc(s.code)}</span>` : ''}${objBadge}</div>
                             <div class="std-meta">${esc(s.fileName)} · ${fmtSize(s.size || 0)} · ${esc(fmtDate(s.createdAt || 0).slice(0, 10))}${s.createdBy ? ' · ' + esc(s.createdBy) : ''}</div>
                             ${s.desc ? `<div class="std-desc">${esc(s.desc)}</div>` : ''}
                         </div>
                         <div class="std-actions" onclick="event.stopPropagation()">
                             <button class="action-btn btn-hist" onclick="viewStd('${esc(s.id)}')">👁 ნახვა</button>
                             <button class="action-btn btn-print" onclick="downloadStd('${esc(s.id)}')">📥 გადმოწერა</button>
-                            ${del}
+                            ${edit}${del}
                         </div>
                     </div>`;
             });
@@ -1598,6 +1632,7 @@
                 id: id,
                 title: title,
                 category: document.getElementById('stdCategory').value || 'სხვა',
+                object: document.getElementById('stdObject').value || STD_COMMON,
                 code: document.getElementById('stdCode').value.trim(),
                 desc: document.getElementById('stdDesc').value.trim(),
                 fileName: file.name,
@@ -1685,6 +1720,53 @@
             alert('⚠️ გადმოწერა ვერ მოხერხდა: ' + (err.message || err));
         } finally {
             document.body.style.cursor = '';
+        }
+    }
+
+    let stdEditId = null;
+
+    function editStd(id) {
+        let s = findStd(id);
+        if (!s) return;
+        if (!canModify(s)) { alert('⚠️ დოკუმენტის შეცვლა შეუძლია მხოლოდ მას, ვინც ის ატვირთა' + (s.createdBy ? ` (${s.createdBy}).` : '.')); return; }
+        stdEditId = id;
+        let cats = STD_CATEGORIES.slice();
+        if (s.category && !cats.includes(s.category)) cats.push(s.category);
+        openModal(
+            `<h3>✏️ დოკუმენტის შესწორება</h3>` +
+            `<div class="form-group"><label>დასახელება:</label><input type="text" id="stdE_title" value="${esc(s.title)}"></div>` +
+            `<div class="form-group"><label>ობიექტი:</label><select id="stdE_object">${stdObjectOptions(s.object || STD_COMMON)}</select></div>` +
+            `<div class="form-group"><label>კატეგორია:</label><select id="stdE_cat">${cats.map(c => `<option value="${esc(c)}"${c === s.category ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></div>` +
+            `<div class="form-group"><label>კოდი / ნომერი:</label><input type="text" id="stdE_code" value="${esc(s.code)}"></div>` +
+            `<div class="form-group"><label>აღწერა:</label><textarea id="stdE_desc">${esc(s.desc)}</textarea></div>` +
+            `<div class="std-meta" style="margin-bottom:8px;">ფაილი: ${esc(s.fileName)} (ფაილის შესაცვლელად წაშალეთ და თავიდან ატვირთეთ)</div>` +
+            `<button class="btn btn-success" id="stdESave" onclick="saveStdEdit()">💾 შენახვა</button>` +
+            `<button class="btn btn-guest" onclick="closeModal()">გაუქმება</button>`
+        );
+    }
+
+    async function saveStdEdit() {
+        let s = findStd(stdEditId);
+        if (!s) { closeModal(); return; }
+        if (!canModify(s)) { closeModal(); return; }
+        let title = document.getElementById('stdE_title').value.trim();
+        if (!title) { alert('⚠️ დასახელება აუცილებელია.'); return; }
+        let btn = document.getElementById('stdESave');
+        btn.disabled = true;
+        btn.innerText = '⏳ ინახება...';
+        try {
+            await db.collection('standards').doc(s.id).update({
+                title: title,
+                object: document.getElementById('stdE_object').value,
+                category: document.getElementById('stdE_cat').value,
+                code: document.getElementById('stdE_code').value.trim(),
+                desc: document.getElementById('stdE_desc').value.trim()
+            });
+            closeModal();
+        } catch (err) {
+            alert('⚠️ შენახვა ვერ მოხერხდა: ' + (err.message || err));
+            btn.disabled = false;
+            btn.innerText = '💾 შენახვა';
         }
     }
 
