@@ -111,6 +111,35 @@
         .hist small { color: #64748b; }
         .hist-line { font-size: 12px; color: #334155; margin-top: 2px; word-break: break-word; }
 
+        /* ჩანართები */
+        .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+        .tab { padding: 10px 18px; border-radius: 8px; background: #fff; border: 1px solid #cbd5e1; cursor: pointer; font-weight: 600; font-size: 14px; color: #334155; }
+        .tab:hover { background: #eef2ff; }
+        .tab.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+
+        /* სტანდარტები და ნორმები */
+        .std-layout { display: grid; grid-template-columns: 380px 1fr; gap: 20px; align-items: start; }
+        body.viewer .std-layout { grid-template-columns: 1fr; }
+        body.viewer #stdFormCard { display: none; }
+        .std-group { font-size: 13px; font-weight: 700; color: #1e3a8a; background: #eef2ff; border-bottom: 2px solid #c7d2fe; padding: 8px 10px; margin-top: 12px; border-radius: 6px 6px 0 0; }
+        .std-group:first-child { margin-top: 0; }
+        .std-item { display: flex; align-items: center; gap: 12px; padding: 10px; border-bottom: 1px solid #e2e8f0; cursor: pointer; }
+        .std-item:hover { background: #f8fafc; }
+        .std-ico { font-size: 26px; flex-shrink: 0; }
+        .std-main { flex: 1; min-width: 0; }
+        .std-title { font-weight: 600; font-size: 14px; word-break: break-word; }
+        .std-code { display: inline-block; background: #e0f2fe; color: #0369a1; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+        .std-meta { font-size: 11px; color: #64748b; margin-top: 2px; word-break: break-word; }
+        .std-desc { font-size: 12px; color: #475569; margin-top: 3px; }
+        .std-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+        .std-empty { padding: 14px; font-size: 13px; color: #64748b; }
+        @media (max-width: 900px) { .std-layout { grid-template-columns: 1fr; } }
+        @media (max-width: 700px) {
+            .std-item { flex-wrap: wrap; }
+            .std-actions { width: 100%; justify-content: flex-start; }
+            .tab { flex: 1; text-align: center; padding: 10px 8px; font-size: 13px; }
+        }
+
         /* დალაგება სვეტის სათაურზე დაჭერით */
         th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
         th.sortable:hover { background: #eef2ff; color: #1e3a8a; }
@@ -211,6 +240,12 @@
     </div>
 </div>
 
+<div class="tabs">
+    <div class="tab active" id="tabTickets" onclick="switchTab('tickets')">📋 თიქეთები</div>
+    <div class="tab" id="tabStandards" onclick="switchTab('standards')">📚 სტანდარტები და ნორმები</div>
+</div>
+
+<div id="ticketsView">
 <!-- შეხსენებები და სტატისტიკა -->
 <div id="reminderBox"></div>
 <div class="stats" id="statsBox"></div>
@@ -306,6 +341,51 @@
             </thead>
             <tbody id="ticketTable"></tbody>
         </table>
+    </div>
+</div>
+
+</div><!-- /ticketsView -->
+
+<!-- სტანდარტები და ნორმები -->
+<div id="standardsView" style="display:none;">
+    <div class="std-layout">
+        <div class="card" id="stdFormCard">
+            <div class="card-title">+ ახალი დოკუმენტის ატვირთვა</div>
+            <form id="stdForm">
+                <div class="form-group">
+                    <label>დასახელება:</label>
+                    <input type="text" id="stdTitle" placeholder="მაგ: ბეტონისა და რკინაბეტონის კონსტრუქციები" required>
+                </div>
+                <div class="form-group">
+                    <label>კატეგორია:</label>
+                    <select id="stdCategory" required></select>
+                </div>
+                <div class="form-group">
+                    <label>კოდი / ნომერი (არასავალდებულო):</label>
+                    <input type="text" id="stdCode" placeholder="მაგ: სნ და წ 2.03.01-84">
+                </div>
+                <div class="form-group">
+                    <label>აღწერა (არასავალდებულო):</label>
+                    <textarea id="stdDesc"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>ფაილი (მაქს. 10 MB):</label>
+                    <input type="file" id="stdFile">
+                </div>
+                <button type="submit" class="btn btn-success" id="stdSubmit">⬆ ატვირთვა</button>
+                <div class="form-msg" id="stdMsg"></div>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-title">📚 სტანდარტები და ნორმები</div>
+            <div class="filter-grid">
+                <input type="text" class="f-search" id="stdSearch" placeholder="🔍 ძებნა დასახელებით, კოდით ან ფაილის სახელით..." oninput="renderStandards()">
+                <select id="stdCatFilter" onchange="renderStandards()"></select>
+                <button type="button" class="btn-reset" onclick="resetStdFilters()">✖ გასუფთავება</button>
+            </div>
+            <div id="stdList"></div>
+        </div>
     </div>
 </div>
 
@@ -441,6 +521,7 @@
             (isEditor ? '👤 ' + currentUser : '👁 სტუმარი (მხოლოდ ნახვა და გადმოწერა)');
         if (!isEditor && editingId) cancelEdit();
         renderTable();
+        renderStandards();
     }
 
     // ===== Firebase / Firestore =====
@@ -884,6 +965,7 @@
         document.getElementById('modalBody').innerHTML = '';
         fixTargetId = null;
         detailsToken++;
+        revokeStdUrl();
     }
 
     function viewPhoto(src) {
@@ -1350,9 +1432,287 @@
         }
     }
 
+
+    // ===== ჩანართები =====
+    function switchTab(name) {
+        let std = name === 'standards';
+        document.getElementById('ticketsView').style.display = std ? 'none' : '';
+        document.getElementById('standardsView').style.display = std ? '' : 'none';
+        document.getElementById('tabTickets').classList.toggle('active', !std);
+        document.getElementById('tabStandards').classList.toggle('active', std);
+        try { sessionStorage.setItem('bw_tab', name); } catch (e) { /* არაუშავს */ }
+        window.scrollTo({ top: 0 });
+    }
+
+    // ===== სტანდარტები და ნორმები (ფაილები ინახება ბაზაში ნაწილ-ნაწილ) =====
+    const STD_CATEGORIES = ['სამშენებლო ნორმები', 'სტანდარტები', 'ინსტრუქციები', 'სხვა'];
+    const STD_MAX_BYTES = 10 * 1024 * 1024;   // ფაილის მაქს. ზომა
+    const STD_CHUNK = 700000;                 // ერთი ნაწილის ზომა (Firestore-ის 1 MB ლიმიტის გამო)
+    const STD_BATCH = 5;                      // ერთდროულად რამდენი ნაწილი იწერება
+
+    let stdCache = [];
+    let stdLoaded = false;
+    let stdError = '';
+    let stdObjUrl = null;
+
+    function initStdOptions() {
+        document.getElementById('stdCategory').innerHTML =
+            '<option value="" disabled selected>აირჩიეთ კატეგორია...</option>' +
+            STD_CATEGORIES.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        document.getElementById('stdCatFilter').innerHTML =
+            '<option value="ALL">ყველა კატეგორია</option>' +
+            STD_CATEGORIES.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    }
+
+    function startStdListener() {
+        db.collection('standards').onSnapshot(snap => {
+            stdCache = snap.docs.map(d => d.data());
+            stdLoaded = true;
+            stdError = '';
+            renderStandards();
+        }, err => {
+            stdError = err.message || String(err);
+            renderStandards();
+        });
+    }
+
+    function fmtSize(b) {
+        if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+        if (b >= 1024) return Math.round(b / 1024) + ' KB';
+        return b + ' B';
+    }
+
+    function isPdf(s) { return s.mime === 'application/pdf' || /\.pdf$/i.test(s.fileName || ''); }
+    function isImage(s) { return /^image\//.test(s.mime || ''); }
+
+    function fileIcon(s) {
+        let n = (s.fileName || '').toLowerCase();
+        if (isPdf(s)) return '📕';
+        if (isImage(s)) return '🖼️';
+        if (/\.(xls|xlsx|csv)$/.test(n)) return '📗';
+        if (/\.(doc|docx)$/.test(n)) return '📘';
+        if (/\.(ppt|pptx)$/.test(n)) return '📙';
+        return '📄';
+    }
+
+    function resetStdFilters() {
+        document.getElementById('stdSearch').value = '';
+        document.getElementById('stdCatFilter').value = 'ALL';
+        renderStandards();
+    }
+
+    function renderStandards() {
+        let box = document.getElementById('stdList');
+        if (!box) return;
+        if (stdError) { box.innerHTML = `<div class="std-empty" style="color:#b91c1c;">⚠️ ბაზასთან დაკავშირება ვერ მოხერხდა: ${esc(stdError)}</div>`; return; }
+        if (!stdLoaded) { box.innerHTML = '<div class="std-empty">⏳ იტვირთება...</div>'; return; }
+
+        let q = document.getElementById('stdSearch').value.toLowerCase();
+        let cat = document.getElementById('stdCatFilter').value;
+        let list = stdCache.filter(s => {
+            let hay = [s.title, s.code, s.desc, s.fileName, s.category].join(' ').toLowerCase();
+            return (!q || hay.includes(q)) && (cat === 'ALL' || s.category === cat);
+        });
+        if (!list.length) {
+            box.innerHTML = `<div class="std-empty">${stdCache.length ? 'ფილტრით დოკუმენტი ვერ მოიძებნა.' : 'დოკუმენტები ჯერ არ არის ატვირთული.'}</div>`;
+            return;
+        }
+
+        let cats = STD_CATEGORIES.slice();
+        list.forEach(s => { if (!cats.includes(s.category)) cats.push(s.category || 'სხვა'); });
+        let html = '';
+        cats.forEach(c => {
+            let items = list.filter(s => (s.category || 'სხვა') === c).sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ka', { numeric: true }));
+            if (!items.length) return;
+            html += `<div class="std-group">${esc(c)} <small style="font-weight:500;color:#475569;">(${items.length})</small></div>`;
+            items.forEach(s => {
+                let del = canModify(s) ? `<button class="action-btn btn-delete" onclick="deleteStd('${esc(s.id)}')">🗑️</button>` : '';
+                html += `
+                    <div class="std-item" onclick="viewStd('${esc(s.id)}')">
+                        <div class="std-ico">${fileIcon(s)}</div>
+                        <div class="std-main">
+                            <div class="std-title">${esc(s.title)}${s.code ? `<span class="std-code">${esc(s.code)}</span>` : ''}</div>
+                            <div class="std-meta">${esc(s.fileName)} · ${fmtSize(s.size || 0)} · ${esc(fmtDate(s.createdAt || 0).slice(0, 10))}${s.createdBy ? ' · ' + esc(s.createdBy) : ''}</div>
+                            ${s.desc ? `<div class="std-desc">${esc(s.desc)}</div>` : ''}
+                        </div>
+                        <div class="std-actions" onclick="event.stopPropagation()">
+                            <button class="action-btn btn-hist" onclick="viewStd('${esc(s.id)}')">👁 ნახვა</button>
+                            <button class="action-btn btn-print" onclick="downloadStd('${esc(s.id)}')">📥 გადმოწერა</button>
+                            ${del}
+                        </div>
+                    </div>`;
+            });
+        });
+        box.innerHTML = html;
+    }
+
+    function readAsDataURL(file) {
+        return new Promise((resolve, reject) => {
+            let fr = new FileReader();
+            fr.onload = () => resolve(fr.result);
+            fr.onerror = () => reject(fr.error || new Error('ფაილის წაკითხვა ვერ მოხერხდა'));
+            fr.readAsDataURL(file);
+        });
+    }
+
+    function showStdMsg(text) {
+        let el = document.getElementById('stdMsg');
+        el.innerText = text;
+        el.style.display = 'block';
+        setTimeout(() => { el.style.display = 'none'; }, 8000);
+    }
+
+    document.getElementById('stdForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        if (!isEditor) return;
+        let form = this;
+        let file = document.getElementById('stdFile').files[0];
+        if (!file) { alert('⚠️ აირჩიეთ ფაილი.'); return; }
+        if (file.size === 0) { alert('⚠️ ფაილი ცარიელია.'); return; }
+        if (file.size > STD_MAX_BYTES) { alert(`⚠️ ფაილი ძალიან დიდია (${fmtSize(file.size)}). მაქსიმუმ ${fmtSize(STD_MAX_BYTES)}.`); return; }
+
+        let title = document.getElementById('stdTitle').value.trim() || file.name.replace(/\.[^.]+$/, '');
+        let btn = document.getElementById('stdSubmit');
+        let oldText = btn.innerText;
+        btn.disabled = true;
+        btn.innerText = '⏳ იტვირთება...';
+
+        let id = db.collection('standards').doc().id;
+        let written = [];
+        try {
+            let dataUrl = await readAsDataURL(file);
+            let b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+            let n = Math.max(1, Math.ceil(b64.length / STD_CHUNK));
+            for (let start = 0; start < n; start += STD_BATCH) {
+                let batch = db.batch();
+                for (let k = start; k < Math.min(n, start + STD_BATCH); k++) {
+                    let ref = db.collection('stdchunks').doc(id + '_' + k);
+                    batch.set(ref, { stdId: id, idx: k, data: b64.slice(k * STD_CHUNK, (k + 1) * STD_CHUNK) });
+                    written.push(ref);
+                }
+                await batch.commit();
+                btn.innerText = `⏳ იტვირთება... ${Math.min(n, start + STD_BATCH)}/${n}`;
+            }
+            // მეტა-ჩანაწერი იწერება ბოლოს, რომ არასრული ფაილი სიაში არ გამოჩნდეს
+            await db.collection('standards').doc(id).set({
+                id: id,
+                title: title,
+                category: document.getElementById('stdCategory').value || 'სხვა',
+                code: document.getElementById('stdCode').value.trim(),
+                desc: document.getElementById('stdDesc').value.trim(),
+                fileName: file.name,
+                mime: /\.pdf$/i.test(file.name) ? 'application/pdf' : (file.type || ''),
+                size: file.size,
+                chunks: n,
+                createdAt: Date.now(),
+                createdBy: currentUser
+            });
+            form.reset();
+            showStdMsg(`✅ „${title}“ აიტვირთა`);
+        } catch (err) {
+            try {
+                for (let k = 0; k < written.length; k += 400) {
+                    let b = db.batch();
+                    written.slice(k, k + 400).forEach(r => b.delete(r));
+                    await b.commit();
+                }
+            } catch (e2) { /* გასუფთავება ვერ მოხერხდა */ }
+            alert('⚠️ ატვირთვა ვერ მოხერხდა: ' + (err.message || err));
+        } finally {
+            btn.disabled = false;
+            btn.innerText = oldText;
+        }
+    });
+
+    async function fetchStdBlob(s) {
+        let snap = await db.collection('stdchunks').where('stdId', '==', s.id).get();
+        let parts = snap.docs.map(d => d.data()).sort((a, b) => a.idx - b.idx);
+        if (parts.length !== s.chunks) throw new Error('ფაილი არასრულია, სცადეთ თავიდან ატვირთვა');
+        let bin = atob(parts.map(p => p.data).join(''));
+        let arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return new Blob([arr], { type: s.mime || 'application/octet-stream' });
+    }
+
+    function revokeStdUrl() {
+        if (stdObjUrl) { URL.revokeObjectURL(stdObjUrl); stdObjUrl = null; }
+    }
+
+    function findStd(id) { return stdCache.find(s => s.id === id); }
+
+    async function viewStd(id) {
+        let s = findStd(id);
+        if (!s) return;
+        let token = ++detailsToken;
+        openModal(`<h3>${fileIcon(s)} ${esc(s.title)}</h3><div class="std-meta">${esc(s.fileName)} · ${fmtSize(s.size || 0)}</div><div id="stdPreview" style="margin-top:10px;">⏳ ფაილი იტვირთება...</div>`, true);
+        try {
+            let blob = await fetchStdBlob(s);
+            if (token !== detailsToken) return;
+            revokeStdUrl();
+            stdObjUrl = URL.createObjectURL(blob);
+            let box = document.getElementById('stdPreview');
+            if (!box) return;
+            let preview = '';
+            if (isPdf(s)) preview = `<iframe src="${stdObjUrl}" style="width:100%;height:68vh;border:1px solid #cbd5e1;border-radius:6px;"></iframe>`;
+            else if (isImage(s)) preview = `<img src="${stdObjUrl}" style="max-width:100%;border-radius:6px;cursor:zoom-in;" onclick="viewPhoto(this.src)">`;
+            else preview = '<div class="std-empty">ამ ტიპის ფაილის გადახედვა ბრაუზერში შეუძლებელია, გადმოწერეთ ფაილი.</div>';
+            box.innerHTML = preview +
+                `<div class="d-actions">` +
+                `<a class="action-btn btn-print" style="text-decoration:none;display:inline-block;" href="${stdObjUrl}" download="${esc(s.fileName)}">📥 გადმოწერა</a>` +
+                (isPdf(s) || isImage(s) ? `<a class="action-btn btn-hist" style="text-decoration:none;display:inline-block;" href="${stdObjUrl}" target="_blank" rel="noopener">↗ ახალ ფანჯარაში</a>` : '') +
+                `</div>`;
+        } catch (err) {
+            let box = document.getElementById('stdPreview');
+            if (box) box.innerHTML = `<div style="color:#b91c1c;">⚠️ ვერ ჩაიტვირთა: ${esc(err.message || err)}</div>`;
+        }
+    }
+
+    async function downloadStd(id) {
+        let s = findStd(id);
+        if (!s) return;
+        document.body.style.cursor = 'wait';
+        try {
+            let blob = await fetchStdBlob(s);
+            let url = URL.createObjectURL(blob);
+            let a = document.createElement('a');
+            a.href = url;
+            a.download = s.fileName || 'file';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+        } catch (err) {
+            alert('⚠️ გადმოწერა ვერ მოხერხდა: ' + (err.message || err));
+        } finally {
+            document.body.style.cursor = '';
+        }
+    }
+
+    async function deleteStd(id) {
+        let s = findStd(id);
+        if (!s) return;
+        if (!canModify(s)) { alert('⚠️ დოკუმენტის წაშლა შეუძლია მხოლოდ მას, ვინც ის ატვირთა' + (s.createdBy ? ` (${s.createdBy}).` : '.')); return; }
+        if (!confirm(`ნამდვილად გსურთ „${s.title}“ წაშლა?`)) return;
+        try {
+            let snap = await db.collection('stdchunks').where('stdId', '==', s.id).get();
+            let refs = snap.docs.map(d => d.ref);
+            for (let k = 0; k < refs.length; k += 400) {
+                let b = db.batch();
+                refs.slice(k, k + 400).forEach(r => b.delete(r));
+                await b.commit();
+            }
+            await db.collection('standards').doc(s.id).delete();
+        } catch (err) {
+            alert('⚠️ წაშლა ვერ მოხერხდა: ' + (err.message || err));
+        }
+    }
+
     initObjectOptions();
+    initStdOptions();
     applyAuth();
     startListener();
+    startStdListener();
+    try { if (sessionStorage.getItem('bw_tab') === 'standards') switchTab('standards'); } catch (e) { /* არაუშავს */ }
 </script>
 
 </body>
