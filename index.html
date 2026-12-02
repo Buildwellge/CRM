@@ -111,6 +111,13 @@
         .hist small { color: #64748b; }
         .hist-line { font-size: 12px; color: #334155; margin-top: 2px; word-break: break-word; }
 
+        /* დალაგება სვეტის სათაურზე დაჭერით */
+        th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+        th.sortable:hover { background: #eef2ff; color: #1e3a8a; }
+        th.sortable .ind { color: #94a3b8; font-size: 11px; margin-left: 4px; }
+        th.sortable.active { color: #1e3a8a; background: #eef2ff; }
+        th.sortable.active .ind { color: #1e3a8a; }
+
         /* თიქეთის დეტალები და ფოტოს გადიდება */
         #ticketTable tr:hover { background: #f8fafc; }
         .modal-box.wide { width: 720px; }
@@ -162,7 +169,11 @@
 
             /* ცხრილი -> ბარათები */
             #ticketsTable, #ticketsTable thead, #ticketTable, #ticketTable tr, #ticketTable td { display: block; width: 100%; }
-            #ticketsTable thead { display: none; }
+            #ticketsTable thead { display: block; margin-bottom: 10px; }
+            #ticketsTable thead tr { display: flex; flex-wrap: wrap; gap: 6px; }
+            #ticketsTable thead th { border: 1px solid #cbd5e1; border-radius: 16px; padding: 7px 12px; background: #fff; font-size: 12px; }
+            #ticketsTable thead th.active { background: #eef2ff; border-color: #818cf8; }
+            #ticketsTable thead th:not(.sortable) { display: none; }
             #ticketTable tr { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; background: #fff; }
             #ticketTable td { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border: none; padding: 6px 0; text-align: right; }
             #ticketTable td::before { content: attr(data-label); font-weight: 600; color: #475569; text-align: left; flex-shrink: 0; }
@@ -285,11 +296,11 @@
         <table id="ticketsTable">
             <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>ობიექტი / სართული</th>
-                    <th>პასუხისმგებელი</th>
-                    <th>დედლაინი</th>
-                    <th>სტატუსი</th>
+                    <th class="sortable" data-col="id" onclick="setSort('id')" title="დაწკაპუნებით დალაგება">ID<span class="ind"></span></th>
+                    <th class="sortable" data-col="object" onclick="setSort('object')" title="დაწკაპუნებით დალაგება">ობიექტი / სართული<span class="ind"></span></th>
+                    <th class="sortable" data-col="assignee" onclick="setSort('assignee')" title="დაწკაპუნებით დალაგება">პასუხისმგებელი<span class="ind"></span></th>
+                    <th class="sortable" data-col="deadline" onclick="setSort('deadline')" title="დაწკაპუნებით დალაგება">დედლაინი<span class="ind"></span></th>
+                    <th class="sortable" data-col="status" onclick="setSort('status')" title="დაწკაპუნებით დალაგება">სტატუსი<span class="ind"></span></th>
                     <th>მოქმედება</th>
                 </tr>
             </thead>
@@ -1212,7 +1223,8 @@
         }
         updateMigrateBox();
 
-        let shown = 0;
+        // 1) ფილტრი (i = თიქეთის ინდექსი ორიგინალ სიაში, ღილაკები მას იყენებენ)
+        let rows = [];
         tickets.forEach((t, i) => {
             let effStatus = getEffectivePriority(t);
             let hay = [t.id, t.objectName, t.assignee, oldVal(t, 'defectType')].join(' ').toLowerCase();
@@ -1222,25 +1234,96 @@
             let okAssignee = fAssignee === 'ALL' || (t.assignee || '').trim() === fAssignee;
             let okFrom = !from || (t.deadline && t.deadline >= from);
             let okTo = !to || (t.deadline && t.deadline <= to);
-            let pc = (t.photoCount || (t.photo ? 1 : 0));
-
-            if (okSearch && okStatus && okObject && okAssignee && okFrom && okTo) {
-                shown++;
-                tbody.innerHTML += `
-                    <tr onclick="showDetails(${i})" style="cursor:pointer;">
-                        <td data-label="ID"><span><b>#${esc(t.id)}</b>${pc ? `<br><small style="color:#64748b;">📷 ${pc}</small>` : ''}</span></td>
-                        <td data-label="ობიექტი / სართული"><span>${esc(t.objectName)}<br><small style="color:#64748b;">სართული: ${esc(t.floor) || '-'}</small></span></td>
-                        <td data-label="პასუხისმგებელი">${esc(t.assignee) || '-'}</td>
-                        <td data-label="დედლაინი"><span>${esc(t.deadline)}${deadlineNote(t)}</span></td>
-                        <td data-label="სტატუსი">${getBadgeHTML(effStatus)}</td>
-                        <td data-label="მოქმედება" onclick="event.stopPropagation()">${actionButtons(t, i)}</td>
-                    </tr>
-                `;
-            }
+            if (okSearch && okStatus && okObject && okAssignee && okFrom && okTo) rows.push({ t: t, i: i, st: effStatus });
         });
-        if (!shown) {
-            tbody.innerHTML = `<tr><td colspan="6">${tickets.length ? 'ფილტრით თიქეთი ვერ მოიძებნა.' : 'თიქეთები ჯერ არ არის.'}</td></tr>`;
+
+        // 2) დალაგება (სვეტის სათაურზე დაჭერით)
+        rows.sort(makeComparator());
+        updateSortIndicators();
+
+        let html = '';
+        rows.forEach(r => { html += rowHTML(r); });
+        tbody.innerHTML = html || `<tr><td colspan="6">${tickets.length ? 'ფილტრით თიქეთი ვერ მოიძებნა.' : 'თიქეთები ჯერ არ არის.'}</td></tr>`;
+    }
+
+    // ===== დალაგება სვეტის სათაურზე დაჭერით =====
+    // 1 დაჭერა: ზრდადობით ▲, 2 დაჭერა: კლებადობით ▼, 3 დაჭერა: ნაგულისხმევი (ღია თიქეთები ვადის მიხედვით)
+    const STATUS_RANK = { 'ვადაგადაცილებული': 0, 'მალე იწურება': 1, 'ვადაში': 2, 'დახურული': 3 };
+    let sortCol = null;
+    let sortDir = 'asc';
+
+    function setSort(col) {
+        if (sortCol !== col) { sortCol = col; sortDir = 'asc'; }
+        else if (sortDir === 'asc') { sortDir = 'desc'; }
+        else { sortCol = null; sortDir = 'asc'; }
+        renderTable();
+    }
+
+    function updateSortIndicators() {
+        document.querySelectorAll('th.sortable').forEach(th => {
+            let active = th.dataset.col === sortCol;
+            th.classList.toggle('active', active);
+            th.querySelector('.ind').textContent = active ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ' ↕';
+        });
+    }
+
+    function makeComparator() {
+        const txt = (a, b) => String(a || '').localeCompare(String(b || ''), 'ka', { numeric: true });
+        const dl = (a, b) => {
+            let x = a.t.deadline || '9999-99-99', y = b.t.deadline || '9999-99-99';
+            return x < y ? -1 : (x > y ? 1 : 0);
+        };
+        const created = (a, b) => (b.t.createdAt || 0) - (a.t.createdAt || 0);
+        const openFirst = (a, b) => (a.t.closed ? 1 : 0) - (b.t.closed ? 1 : 0);
+
+        // ნაგულისხმევი: ღია თიქეთები ვადის მიხედვით (უახლოესი ზემოთ), დახურულები ბოლოში
+        if (!sortCol) return (a, b) => openFirst(a, b) || dl(a, b) || created(a, b);
+
+        let dir = sortDir === 'asc' ? 1 : -1;
+        // ცარიელი მნიშვნელობა ყოველთვის ბოლოშია, ორივე მიმართულებით
+        const withEmpty = (getVal, cmp) => (a, b) => {
+            let x = getVal(a), y = getVal(b);
+            let ex = !x && x !== 0, ey = !y && y !== 0;
+            if (ex !== ey) return ex ? 1 : -1;
+            if (ex && ey) return 0;
+            return dir * cmp(x, y);
+        };
+        let main;
+        switch (sortCol) {
+            case 'id':
+                main = withEmpty(r => r.t.id, (x, y) => txt(x, y));
+                break;
+            case 'object':
+                main = withEmpty(r => r.t.objectName, (x, y) => txt(x, y));
+                break;
+            case 'assignee':
+                main = withEmpty(r => (r.t.assignee || '').trim(), (x, y) => txt(x, y));
+                break;
+            case 'deadline':
+                main = withEmpty(r => r.t.deadline, (x, y) => (x < y ? -1 : (x > y ? 1 : 0)));
+                break;
+            case 'status':
+                main = (a, b) => dir * (STATUS_RANK[a.st] - STATUS_RANK[b.st]);
+                break;
+            default:
+                main = () => 0;
         }
+        return (a, b) => main(a, b) || dl(a, b) || created(a, b);
+    }
+
+    function rowHTML(r) {
+        let t = r.t, i = r.i;
+        let pc = (t.photoCount || (t.photo ? 1 : 0));
+        return `
+            <tr onclick="showDetails(${i})" style="cursor:pointer;">
+                <td data-label="ID"><span><b>#${esc(t.id)}</b>${pc ? `<br><small style="color:#64748b;">📷 ${pc}</small>` : ''}</span></td>
+                <td data-label="ობიექტი / სართული"><span>${esc(t.objectName)}<br><small style="color:#64748b;">სართული: ${esc(t.floor) || '-'}</small></span></td>
+                <td data-label="პასუხისმგებელი">${esc(t.assignee) || '-'}</td>
+                <td data-label="დედლაინი"><span>${esc(t.deadline)}${deadlineNote(t)}</span></td>
+                <td data-label="სტატუსი">${getBadgeHTML(r.st)}</td>
+                <td data-label="მოქმედება" onclick="event.stopPropagation()">${actionButtons(t, i)}</td>
+            </tr>
+        `;
     }
 
     function downloadPdfIndex(i) {
